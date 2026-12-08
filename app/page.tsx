@@ -1,23 +1,19 @@
 import { Hero } from '@/components/Hero';
-import { Projects } from '@/components/Projects';
-import { Approach } from '@/components/Approach';
-import { ExperienceSection } from '@/components/ExperienceSection';
-import { TechStack } from '@/components/TechStack';
+import { CaseStudies } from '@/components/CaseStudies';
+import { OtherProjects } from '@/components/OtherProjects';
+import { Experience } from '@/components/Experience';
+import { Stack } from '@/components/Stack';
 import { Contact } from '@/components/Contact';
-import { Footer } from '@/components/Footer';
 
 export default function Home() {
   return (
-    <>
+    <main id="main">
       <Hero />
-      <main className="bg-black">
-        <Projects />
-        <Approach />
-        <ExperienceSection />
-        <TechStack />
-        <Contact />
-      </main>
-      <Footer />
-    </>
+      <CaseStudies />
+      <OtherProjects />
+      <Experience />
+      <Stack />
+      <Contact />
+    </main>
   );
 }

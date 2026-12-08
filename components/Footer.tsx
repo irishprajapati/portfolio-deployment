@@ -2,10 +2,20 @@ import { SITE } from '@/lib/content';
 
 export function Footer() {
   return (
-    <footer className="border-t border-white/10 bg-black px-6 py-10 sm:px-10 lg:px-16">
-      <div className="mx-auto flex max-w-content flex-col items-start justify-between gap-4 font-inter text-sm text-white/40 sm:flex-row sm:items-center">
-        <p>© {new Date().getFullYear()} {SITE.name}</p>
-        <p className="font-mono text-xs">Built with Next.js · Tailwind · Framer Motion</p>
+    <footer className="border-t border-line">
+      <div className="container-x flex flex-col gap-3 py-8 font-mono text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          © {new Date().getFullYear()} {SITE.name} · {SITE.location}
+        </p>
+        <p className="flex items-center gap-4">
+          <a href="#top" className="transition hover:text-ink">
+            Back to top
+          </a>
+          <span aria-hidden="true">/</span>
+          <a href={SITE.github} target="_blank" rel="noopener noreferrer" className="transition hover:text-ink">
+            GitHub
+          </a>
+        </p>
       </div>
     </footer>
   );

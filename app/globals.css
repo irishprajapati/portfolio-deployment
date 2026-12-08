@@ -1,106 +1,72 @@
-@import url('https://db.onlinewebfonts.com/c/8b75d9dcff6a48c35a46656192adf019?family=FSP+DEMO+-+PODIUM+Sharp+4.11');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: dark;
+  }
+
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
-    @apply overflow-x-hidden bg-black font-inter text-white antialiased;
+    background-color: #0b1020;
+    color: #e7edfa;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: rgba(110, 231, 249, 0.28);
+    color: #ffffff;
+  }
+
+  :focus-visible {
+    outline: 2px solid #6ee7f9;
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
   }
 }
 
-@layer utilities {
-  .font-podium {
-    font-family: 'FSP DEMO - PODIUM Sharp 4.11', sans-serif;
+@layer components {
+  .container-x {
+    @apply mx-auto w-full max-w-content px-6 sm:px-10 lg:px-16;
   }
 
-  @keyframes fade-up {
-    from {
-      opacity: 0;
-      transform: translateY(30px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+  .kicker {
+    @apply font-mono text-[11px] uppercase tracking-[0.28em] text-cyan;
   }
 
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
+  .body-copy {
+    @apply text-[15px] leading-relaxed text-muted sm:text-base;
   }
 
-  @keyframes scale-in {
-    from {
-      opacity: 0;
-      transform: scale(0.9);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
+  .card {
+    @apply border border-line bg-panel/50;
   }
 
-  .animate-fade-up {
-    opacity: 0;
-    animation: fade-up 0.8s ease-out forwards;
-    animation-fill-mode: forwards;
+  .chip {
+    @apply border border-line bg-white/[0.03] px-2.5 py-1 font-mono text-[11px] text-muted;
   }
 
-  .animate-fade-up-delay-1 {
-    opacity: 0;
-    animation: fade-up 0.8s ease-out 0.2s forwards;
-    animation-fill-mode: forwards;
-  }
-
-  .animate-fade-up-delay-2 {
-    opacity: 0;
-    animation: fade-up 0.8s ease-out 0.4s forwards;
-    animation-fill-mode: forwards;
-  }
-
-  .animate-fade-up-delay-3 {
-    opacity: 0;
-    animation: fade-up 0.8s ease-out 0.6s forwards;
-    animation-fill-mode: forwards;
-  }
-
-  .animate-fade-up-delay-4 {
-    opacity: 0;
-    animation: fade-up 0.8s ease-out 0.8s forwards;
-    animation-fill-mode: forwards;
-  }
-
-  .animate-fade-in {
-    animation: fade-in 0.8s ease-out forwards;
-  }
-
-  .animate-fade-in-delay {
-    opacity: 0;
-    animation: fade-in 0.8s ease-out 0.3s forwards;
-    animation-fill-mode: forwards;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-fade-up,
-  .animate-fade-up-delay-1,
-  .animate-fade-up-delay-2,
-  .animate-fade-up-delay-3,
-  .animate-fade-up-delay-4,
-  .animate-fade-in,
-  .animate-fade-in-delay {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
+  .link-underline {
+    @apply underline decoration-line underline-offset-4 transition hover:decoration-cyan;
   }
 }

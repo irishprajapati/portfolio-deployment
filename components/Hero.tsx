@@ -1,203 +1,198 @@
 'use client';
 
-import { useState } from 'react';
-import { ArrowUpRight, Award, Crown, X } from 'lucide-react';
-import { HERO, NAV_LINKS, SITE, VIDEO_URL } from '@/lib/content';
+import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { HERO, HERO_LAYERS } from '@/lib/content';
+import { activeLayer, clamp, plateTopPercent, PLATE_Y } from '@/lib/request';
+import { StaticStage } from './StaticStage';
 
-function NavTouchLink({ onClick }: { onClick?: () => void }) {
-  return (
-    <a
-      href="#contact"
-      onClick={onClick}
-      className="group inline-flex items-center gap-2 border border-white/30 px-6 py-3 text-xs font-medium uppercase tracking-widest text-white transition hover:border-white/60 hover:bg-white/10"
-    >
-      {HERO.touchCta}
-      <ArrowUpRight className="h-4 w-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-    </a>
-  );
+/** three.js is heavy: only fetch it on devices that can afford it. */
+const RequestScene = dynamic(() => import('./RequestScene'), { ssr: false });
+
+type Mode = 'static' | 'canvas';
+
+function canUseWebGL() {
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(
+      window.WebGLRenderingContext &&
+        (canvas.getContext('webgl2') || canvas.getContext('webgl')),
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function Hero() {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const progress = useRef(0);
+  const [mode, setMode] = useState<Mode>('static');
+  const [active, setActive] = useState(-1);
 
-  const closeMenu = () => setMenuOpen(false);
+  // Capability check happens after hydration so the server always ships the
+  // static diagram (and reduced-motion / low-end visitors keep it).
+  useEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const nav = navigator as Navigator & {
+      connection?: { saveData?: boolean };
+      deviceMemory?: number;
+    };
+    const saveData = Boolean(nav.connection?.saveData);
+    const lowMemory = typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 4;
+    const lowCores = (navigator.hardwareConcurrency ?? 8) <= 4;
+    // Below the sticky layout there is no scroll travel, so the lightweight
+    // SVG stage is the better experience on phones and tablets.
+    const belowDesktop = window.matchMedia('(max-width: 1023px)').matches;
+
+    if (reduce || saveData || lowMemory || lowCores || belowDesktop || !canUseWebGL()) {
+      setMode('static');
+      return;
+    }
+    setMode('canvas');
+  }, []);
+
+  useEffect(() => {
+    let frame = 0;
+
+    const measure = () => {
+      frame = 0;
+      const el = sectionRef.current;
+      const stage = stageRef.current;
+      if (!el) return;
+
+      let p = 0;
+      if (window.matchMedia('(min-width: 1024px)').matches) {
+        // Sticky layout: the travel is spread across the tall scroll section.
+        const span = el.offsetHeight - window.innerHeight;
+        p = span > 0 ? clamp(-el.getBoundingClientRect().top / span) : 0;
+      } else if (stage) {
+        // Flowing layout: the travel follows the diagram through the viewport.
+        const rect = stage.getBoundingClientRect();
+        p = clamp((window.innerHeight - rect.top) / (window.innerHeight + rect.height));
+      }
+
+      progress.current = p;
+      const next = activeLayer(p);
+      setActive((prev) => (prev === next ? prev : next));
+    };
+
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(measure);
+    };
+
+    measure();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
 
   return (
-    <section className="relative h-screen min-h-[600px] w-full overflow-hidden">
-      <video
-        autoPlay
-        muted
-        loop
-        playsInline
-        className="absolute inset-0 h-full w-full object-cover"
-        aria-hidden="true"
-      >
-        <source src={VIDEO_URL} type="video/mp4" />
-      </video>
+    <section id="top" ref={sectionRef} className="relative">
+      {/* Sticky scroll-travel only where the viewport can hold the full scene. */}
+      <div className="lg:h-[165svh]">
+        <div className="flex items-center overflow-hidden lg:sticky lg:top-0 lg:min-h-[100svh]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_75%_20%,rgba(110,231,249,0.10),transparent_70%),radial-gradient(50%_45%_at_15%_85%,rgba(255,180,84,0.08),transparent_70%)]"
+          />
 
-      <div className="absolute inset-0 bg-black/40" aria-hidden="true" />
+          <div className="container-x relative grid w-full items-center gap-10 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-0">
+            <div className="max-w-xl">
+              <p className="kicker flex items-center gap-3">
+                <span aria-hidden="true" className="inline-block h-px w-8 bg-cyan/60" />
+                {HERO.eyebrow}
+              </p>
 
-      <header className="relative z-20 px-6 py-5 sm:px-10 lg:px-16 lg:py-7">
-        <div className="flex items-center justify-between">
-          <a
-            href="#"
-            className="font-podium text-2xl font-bold uppercase tracking-wider text-white sm:text-3xl"
-          >
-            {SITE.brand}
-          </a>
+              <h1 className="mt-5 text-[clamp(2.6rem,7vw,4.2rem)] font-semibold leading-[0.95] tracking-[-0.03em] text-white">
+                {HERO.name}
+              </h1>
 
-          <nav
-            className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 md:flex"
-            aria-label="Primary"
-          >
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="font-inter text-sm uppercase tracking-widest text-white/80 transition hover:text-white"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
+              <p className="mt-3 font-mono text-[12px] uppercase tracking-[0.22em] text-amber">
+                {HERO.role}
+              </p>
 
-          <div className="hidden md:block">
-            <NavTouchLink />
-          </div>
+              <p className="body-copy mt-5 max-w-md sm:mt-6">{HERO.lede}</p>
 
-          <button
-            type="button"
-            className="flex flex-col space-y-1.5 md:hidden"
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <span className="block h-0.5 w-6 bg-white" />
-            <span className="block h-0.5 w-6 bg-white" />
-            <span className="block h-0.5 w-4 bg-white" />
-          </button>
-        </div>
-      </header>
+              <ol className="mt-6 space-y-px border border-line bg-panel/30 sm:mt-8">
+                {HERO_LAYERS.map((layer, index) => {
+                  const isActive = active === index;
+                  return (
+                    <li
+                      key={layer.id}
+                      aria-current={isActive ? 'step' : undefined}
+                      className={`border-l-2 px-4 py-3.5 transition-colors ${
+                        isActive
+                          ? index === 1
+                            ? 'border-l-amber bg-panel/70'
+                            : 'border-l-cyan bg-panel/70'
+                          : 'border-l-transparent'
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between gap-3">
+                        <h2 className="font-mono text-[11px] uppercase tracking-[0.24em] text-ink">
+                          <span aria-hidden="true" className="mr-2 text-muted">
+                            0{index + 1}
+                          </span>
+                          {layer.name}
+                        </h2>
+                        <a
+                          href={layer.href}
+                          className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted underline decoration-line underline-offset-4 transition hover:text-ink hover:decoration-cyan"
+                        >
+                          {layer.linkLabel}
+                        </a>
+                      </div>
+                      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{layer.note}</p>
+                    </li>
+                  );
+                })}
+              </ol>
 
-      <div
-        className={`fixed inset-0 z-50 bg-black/95 backdrop-blur-sm transition-all duration-500 md:hidden ${
-          menuOpen
-            ? 'visible opacity-100'
-            : 'invisible opacity-0 pointer-events-none'
-        }`}
-        role="dialog"
-        aria-modal="true"
-        aria-hidden={!menuOpen}
-      >
-        <div className="flex h-full flex-col px-6 py-5 sm:px-10">
-          <div className="flex items-center justify-between">
-            <span className="font-podium text-2xl font-bold uppercase tracking-wider text-white sm:text-3xl">
-              {SITE.brand}
-            </span>
-            <button
-              type="button"
-              aria-label="Close menu"
-              onClick={closeMenu}
-              className="text-white"
-            >
-              <X className="h-6 w-6" />
-            </button>
-          </div>
-
-          <nav className="flex flex-1 flex-col items-center justify-center gap-6">
-            {NAV_LINKS.map((link, i) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={closeMenu}
-                className="font-podium text-4xl uppercase text-white transition sm:text-5xl"
-                style={{
-                  transitionDelay: `${i * 80 + 100}ms`,
-                  opacity: menuOpen ? 1 : 0,
-                  transform: menuOpen ? 'translateY(0)' : 'translateY(20px)',
-                  transitionProperty: 'opacity, transform',
-                  transitionDuration: '500ms',
-                }}
-              >
-                {link.label}
-              </a>
-            ))}
+              <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.3em] text-muted/70">
+                {HERO.hint} ↓
+              </p>
+            </div>
 
             <div
-              className="mt-4"
-              style={{
-                transitionDelay: `${NAV_LINKS.length * 80 + 100}ms`,
-                opacity: menuOpen ? 1 : 0,
-                transform: menuOpen ? 'translateY(0)' : 'translateY(20px)',
-                transitionProperty: 'opacity, transform',
-                transitionDuration: '500ms',
-              }}
+              ref={stageRef}
+              aria-hidden="true"
+              className="relative mx-auto aspect-[4/5] w-full max-w-[240px] sm:max-w-[300px] lg:aspect-[4/5] lg:h-[clamp(420px,66vh,600px)] lg:max-w-none"
             >
-              <NavTouchLink onClick={closeMenu} />
-            </div>
-          </nav>
-        </div>
-      </div>
+              <div className="absolute inset-0">
+                {mode === 'canvas' ? <RequestScene progress={progress} /> : <StaticStage />}
+              </div>
 
-      <div className="relative z-10 flex h-[calc(100vh-88px)] flex-col justify-center px-6 sm:px-10 lg:px-16 lg:h-[calc(100vh-108px)]">
-        <div className="animate-fade-up mb-6 flex items-center gap-2 lg:mb-8">
-          <Crown className="h-4 w-4 text-white/70" aria-hidden="true" />
-          <p className="font-inter text-xs uppercase tracking-[0.3em] text-white/70 sm:text-sm">
-            {HERO.tagline}
-          </p>
-        </div>
-
-        <h1 className="animate-fade-up-delay-1 font-podium uppercase leading-[0.92] tracking-tight text-white">
-          {HERO.lines.map((line) => (
-            <span
-              key={line}
-              className="block text-[clamp(2.8rem,8vw,7rem)]"
-            >
-              {line}
-            </span>
-          ))}
-        </h1>
-
-        <p className="animate-fade-up-delay-2 mt-6 max-w-md font-inter text-sm leading-relaxed text-white/70 sm:text-base lg:mt-8">
-          {HERO.subtextLead}
-          <br />
-          that don&apos;t just work —{' '}
-          <span className="font-semibold text-white">{HERO.subtextBold}</span>
-        </p>
-
-        <div className="animate-fade-up-delay-3 mt-8 flex flex-wrap items-center gap-4 sm:gap-6 lg:mt-10">
-          <a
-            href="#projects"
-            className="group inline-flex items-center gap-2 bg-black px-5 py-3 font-inter text-[11px] uppercase tracking-widest text-white transition hover:bg-neutral-900 sm:px-7 sm:py-4 sm:text-xs"
-          >
-            {HERO.cta}
-            <ArrowUpRight className="h-4 w-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-          </a>
-
-          <div className="hidden items-center gap-3 sm:flex">
-            <Award className="h-8 w-8 text-white/50" aria-hidden="true" />
-            <div>
-              <p className="font-inter text-xs uppercase tracking-wider text-white/60">
-                {HERO.award.title}
-              </p>
-              <p className="font-inter text-xs uppercase tracking-wider text-white/60">
-                {HERO.award.subtitle}
-              </p>
+              <ul className="absolute inset-0">
+                {HERO_LAYERS.map((layer, index) => (
+                  <li
+                    key={layer.id}
+                    className="absolute left-0 right-0 flex -translate-y-1/2 items-center gap-3"
+                    style={{ top: `${plateTopPercent(PLATE_Y[index])}%` }}
+                  >
+                    <span className="font-mono text-[10px] uppercase tracking-[0.26em] text-muted">
+                      {layer.name}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`h-px flex-1 ${
+                        active === index
+                          ? index === 1
+                            ? 'bg-amber/70'
+                            : 'bg-cyan/70'
+                          : 'bg-line'
+                      }`}
+                    />
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
-        </div>
-
-        <div className="animate-fade-up-delay-4 mt-8 flex flex-wrap gap-6 sm:mt-10 sm:gap-12 lg:mt-14 lg:gap-16">
-          {HERO.stats.map((stat) => (
-            <div key={stat.label}>
-              <p className="font-inter text-2xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">
-                {stat.value}
-              </p>
-              <p className="mt-1 font-inter text-[9px] uppercase tracking-widest text-white/50 sm:text-xs">
-                {stat.label}
-              </p>
-            </div>
-          ))}
         </div>
       </div>
     </section>
